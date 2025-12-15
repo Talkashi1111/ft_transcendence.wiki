@@ -1,8 +1,8 @@
 Welcome to the ft_transcendence wiki!
 
-High Level Design (HLD)
+# High Level Design (HLD)
 
-API Endpoints
+## API Endpoints
 Authentication & Authorization
 
 #### `POST /api/auth/register`
@@ -1083,3 +1083,139 @@ Sent every frame (60 FPS).
 - `429 Too Many Requests` - Rate limited
 - `500 Internal Server Error` - Server error
 - `503 Service Unavailable` - Maintenance
+
+## ERD Diagram
+`
+erDiagram
+    users ||--o{ tournaments : creates
+    users ||--o{ tournament_players : participates
+    users ||--o{ matches : "plays as player1"
+    users ||--o{ matches : "plays as player2"
+    users ||--o{ friendships : initiates
+    users ||--o{ game_sessions : plays
+    users ||--o{ user_stats : has
+    tournaments ||--o{ tournament_players : has
+    tournaments ||--o{ matches : contains
+    tournaments ||--o{ blockchain_records : recorded_in
+    matches ||--o{ game_sessions : "played in"
+    
+    users {
+        integer id PK
+        string username UK "unique, 3-20 chars"
+        string email UK "unique, for OAuth"
+        string password_hash "nullable (OAuth users)"
+        string display_name "for tournaments, 20 chars"
+        string avatar_url "default or uploaded"
+        string oauth_provider "google, null"
+        string oauth_id "unique per provider"
+        string totp_secret "for 2FA, encrypted"
+        boolean is_2fa_enabled "default false"
+        boolean is_online "websocket status"
+        timestamp last_seen
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    friendships {
+        integer id PK
+        integer user_id FK "requester"
+        integer friend_id FK "receiver"
+        string status "pending, accepted, blocked"
+        timestamp created_at
+        timestamp updated_at
+    }
+    
+    tournaments {
+        integer id PK
+        integer creator_id FK
+        string name "optional tournament name"
+        integer min_players "2-8"
+        integer max_players "2-8"
+        string status "registration, in_progress, finished"
+        integer winner_id FK "nullable"
+        timestamp started_at
+        timestamp finished_at
+        timestamp created_at
+    }
+    
+    tournament_players {
+        integer id PK
+        integer tournament_id FK
+        integer user_id FK "nullable for guest players"
+        string player_alias "for anonymous/guest"
+        integer seed "bracket position"
+        boolean is_eliminated
+        timestamp joined_at
+    }
+    
+    matches {
+        integer id PK
+        integer tournament_id FK "nullable for 1v1"
+        integer round "1, 2, 3 for bracket"
+        integer match_number "position in round"
+        integer player1_id FK
+        integer player2_id FK
+        integer player1_score
+        integer player2_score
+        integer winner_id FK "nullable until finished"
+        string status "pending, in_progress, finished"
+        string game_mode "classic, 3d, custom"
+        json game_settings "speed, powerups, etc"
+        timestamp started_at
+        timestamp finished_at
+        timestamp created_at
+    }
+    
+    game_sessions {
+        integer id PK
+        integer match_id FK
+        integer player1_id FK
+        integer player2_id FK
+        string session_token UK "for WebSocket auth"
+        string status "waiting, active, finished, disconnected"
+        json game_state "ball pos, paddle pos, scores"
+        integer player1_latency "ms"
+        integer player2_latency "ms"
+        timestamp last_update
+        timestamp created_at
+        timestamp finished_at
+    }
+    
+    user_stats {
+        integer id PK
+        integer user_id FK
+        integer games_played
+        integer games_won
+        integer games_lost
+        integer tournaments_played
+        integer tournaments_won
+        integer total_score
+        integer total_score_against
+        decimal win_rate "calculated"
+        integer longest_win_streak
+        integer current_win_streak
+        timestamp updated_at
+    }
+    
+    blockchain_records {
+        integer id PK
+        integer tournament_id FK
+        string transaction_hash UK
+        string contract_address
+        integer block_number
+        string network "avalanche-fuji"
+        string status "pending, confirmed, failed"
+        json tournament_data "snapshot of results"
+        timestamp synced_at
+        timestamp created_at
+    }
+    
+    refresh_tokens {
+        integer id PK
+        integer user_id FK
+        string token UK
+        string device_info "browser, OS"
+        timestamp expires_at
+        timestamp created_at
+    }
+`
